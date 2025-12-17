@@ -1,0 +1,9 @@
+node_modules
+.svelte-kit
+build
+dist
+*.log
+.DS_Store
+.wrangler
+bun.lock
+pnpm-lock.yaml

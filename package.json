@@ -1,0 +1,18 @@
+{
+  "name": "sveltekit-elysia-capnweb-worker",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun run build:frontend && bun run dev:worker",
+    "dev:worker": "wrangler dev --config packages/worker/wrangler.jsonc",
+    "build": "bun run build:frontend && bun run build:worker",
+    "build:frontend": "cd packages/frontend && bun run build",
+    "build:worker": "cd packages/worker && wrangler deploy --dry-run",
+    "deploy": "bun run build:frontend && cd packages/worker && wrangler deploy"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  },
+  "workspaces": ["packages/*"]
+}

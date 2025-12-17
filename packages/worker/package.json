@@ -1,0 +1,14 @@
+{
+  "name": "@app/worker",
+  "version": "0.0.1",
+  "type": "module",
+  "dependencies": {
+    "@app/shared": "workspace:*",
+    "capnweb": "^0.3.0",
+    "elysia": "^1.2.25"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20241230.0",
+    "wrangler": "^3.99.0"
+  }
+}
