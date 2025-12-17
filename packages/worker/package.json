@@ -4,6 +4,7 @@
   "type": "module",
   "dependencies": {
     "@app/shared": "workspace:*",
+    "@elysiajs/cors": "^1.1.1",
     "capnweb": "^0.3.0",
     "elysia": "^1.2.25"
   },
