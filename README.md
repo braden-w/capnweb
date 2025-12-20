@@ -1,14 +1,46 @@
-# SvelteKit + ElysiaJS + capnweb on Cloudflare Workers
+# workflow-ts
 
-Minimal example: SvelteKit SPA served by Elysia on a Cloudflare Worker, using capnweb for type-safe RPC with promise pipelining.
+Write arbitrary TypeScript in the browser. Execute it with server-side tools. Everything batches into one HTTP request.
+
+## The Idea
+
+What if TypeScript itself were your workflow DSL?
+
+```typescript
+const searchResults = tools.searchGoogle('best restaurants NYC')
+const topResult = tools.extractFirstResult(searchResults)
+const details = tools.fetchRestaurantDetails(topResult.url)
+const reservation = tools.bookTable(details.id, '7:00 PM', 2)
+const confirmation = tools.sendConfirmationEmail(reservation.confirmationCode)
+
+return await confirmation
+```
+
+Each line builds a promise pipeline. When you `await`, capnweb batches all tool calls into a single HTTP request via promise pipelining.
+
+## How It Works
+
+1. User writes TypeScript in a textarea
+2. Client transpiles it with [Sucrase](https://github.com/alangpierce/sucrase)
+3. Executed via `new AsyncFunction()` with injected `tools` object
+4. `tools` is an RPC stub — each method call builds the pipeline
+5. On `await`, capnweb sends one batched request to the server
+6. Server executes tools, returns results
+
+## Stack
+
+- **Frontend**: SvelteKit SPA (adapter-static)
+- **Backend**: Elysia on Cloudflare Workers
+- **RPC**: [capnweb](https://github.com/nicksrandall/capnweb) for promise pipelining
+- **Transpiler**: Sucrase (TypeScript → JS in browser)
 
 ## Structure
 
 ```
 packages/
-├── shared/      # Shared types (PublicApi, AuthenticatedApi)
-├── frontend/    # SvelteKit SPA (adapter-static)
-└── worker/      # Elysia + capnweb on CloudflareAdapter
+├── shared/      # Shared types (PublicApi, Tools, etc.)
+├── frontend/    # SvelteKit SPA
+└── worker/      # Elysia + capnweb on Cloudflare Workers
 ```
 
 ## Run
@@ -20,63 +52,31 @@ bun run dev
 
 Open http://localhost:8787
 
-## How It Works
+## Promise Pipelining
 
-### 1. Shared Types
-
-```typescript
-// packages/shared/src/types.ts
-export type PublicApi = {
-  greet(name: string): string
-  authenticate(token: string): AuthenticatedApi
-}
-
-export type AuthenticatedApi = {
-  getUserId(): string
-  getProfile(): UserProfile
-  add(a: number, b: number): number
-}
-```
-
-### 2. Server Implementation
+The magic is capnweb's promise pipelining. You can call methods on promises without awaiting:
 
 ```typescript
-// packages/worker/src/index.ts
-class AuthenticatedApiImpl extends RpcTarget implements AuthenticatedApi {
-  getUserId() { return this.#userId }
-  getProfile() { return { id: this.#userId, name: `User ${this.#userId}` } }
-  add(a: number, b: number) { return a + b }
-}
+const authedApi = rpc.authenticate('demo-token')  // returns promise
 
-class PublicApiImpl extends RpcTarget implements PublicApi {
-  greet(name: string) { return `Hello, ${name}!` }
-  authenticate(token: string) { return new AuthenticatedApiImpl(`user_${token}`) }
-}
-
-const app = new Elysia({ adapter: CloudflareAdapter })
-  .all('/rpc', ({ request }) => newWorkersRpcResponse(request, new PublicApiImpl()))
-  .compile()
-```
-
-### 3. Client Usage (Promise Pipelining)
-
-```typescript
-// packages/frontend/src/routes/+page.svelte
-const rpc = createRpc()
-
-// authenticate() returns a promise, but we can call methods on it immediately!
-const authedApi = rpc.authenticate('demo-token')
-
-// These are "pipelined" - they don't wait for authenticate() to resolve
-const userIdPromise = authedApi.getUserId()
-const profilePromise = authedApi.getProfile()
-const sumPromise = authedApi.add(2, 3)
+// These don't wait for authenticate() to resolve
+const userId = authedApi.getUserId()
+const profile = authedApi.getProfile()
+const sum = authedApi.add(2, 3)
 
 // ONE round trip resolves all of them
-const [userId, profile, sum] = await Promise.all([
-  userIdPromise, profilePromise, sumPromise
-])
+await Promise.all([userId, profile, sum])
 ```
+
+Traditional RPC would require 4 round trips. With pipelining: 1.
+
+## Why TypeScript as DSL?
+
+- **Familiar syntax**: No new language to learn
+- **Type safety**: Full TypeScript types for tools
+- **Composable**: Use variables, conditionals, loops
+- **Debuggable**: Standard dev tools work
+- **Powerful**: The full language is available, not a subset
 
 ## Key Points
 
